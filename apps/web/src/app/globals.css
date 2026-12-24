@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root {
+  --mizan-navy: #0b1f33;
+  --mizan-emerald: #059669;
+  --mizan-gold: #d97706;
+  --mizan-surface: #f8fafc;
+}
+
+body {
+  background-color: var(--mizan-surface);
+  color: #0f172a;
+  font-family: "Inter", "Cairo", system-ui, -apple-system, sans-serif;
+}
+
+[dir="rtl"] body {
+  font-family: "Cairo", "Inter", system-ui, -apple-system, sans-serif;
+}

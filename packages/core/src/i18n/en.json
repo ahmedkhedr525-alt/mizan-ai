@@ -1,0 +1,79 @@
+{
+  "brand": {
+    "name": "Mizan AI",
+    "arabicName": "ميزان AI",
+    "tagline": "Your AI Business, Strategy & Financial Co-pilot"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "inbox": "Review Inbox",
+    "finance": "Financials & FP&A",
+    "scenarios": "What-If & Models",
+    "integrations": "Integrations Hub",
+    "advisor": "AI Advisor",
+    "capstone": "Capstone Studio",
+    "exports": "Export Center",
+    "onboarding": "Setup Wizard",
+    "billing": "Billing & Plans"
+  },
+  "modes": {
+    "OPERATING_SME": "Operating Business",
+    "STARTUP": "Early-Stage Startup",
+    "CAPSTONE": "Executive Capstone Studio"
+  },
+  "verticals": {
+    "WORKSHOP": "Workshops & Manufacturing",
+    "REAL_ESTATE_DEV": "Real Estate Development",
+    "REAL_ESTATE_BROKERAGE": "Real Estate Brokerage",
+    "RETAIL_TRADING": "Retail & Product Trading",
+    "SAAS_TECH": "SaaS & Technology",
+    "GENERAL": "General Business"
+  },
+  "kpi": {
+    "cashBalance": "Cash Balance",
+    "netProfit": "Net Profit",
+    "grossMargin": "Gross Margin",
+    "supplierPayables": "Supplier Payables",
+    "receivables": "Receivables Due",
+    "pendingCommissions": "Pending Commissions",
+    "deadStockValue": "Dead Stock Value",
+    "monthlyBurn": "Monthly Burn",
+    "runwayMonths": "Cash Runway",
+    "ltvCac": "LTV : CAC Ratio",
+    "capstoneCompletion": "Capstone Completion",
+    "impliedValuation": "Implied Valuation"
+  },
+  "marketing": {
+    "heroBadge": "Built for Egypt, GCC & Global Founders",
+    "heroTitle": "Turn WhatsApp receipts, ERPs, and models into boardroom clarity.",
+    "heroSubtitle": "Mizan AI connects informal operations, formal accounting software, startup unit economics, and HEC-grade Capstone strategy in one bilingual platform.",
+    "ctaStart": "Launch Free Workspace",
+    "ctaWhatsapp": "Try WhatsApp Demo",
+    "ctaAndroid": "Get Android App (APK)",
+    "personasTitle": "One Co-pilot. Three Lifecycles.",
+    "pricingTitle": "Transparent Pricing in EGP & USD"
+  },
+  "inbox": {
+    "title": "Human-in-the-Loop Review Inbox",
+    "subtitle": "Low-confidence extractions and potential duplicates wait here before hitting your ledger.",
+    "approve": "Approve",
+    "merge": "Merge Duplicate",
+    "reject": "Reject",
+    "confidence": "Confidence",
+    "empty": "All caught up! Zero pending transactions."
+  },
+  "advisor": {
+    "title": "Mizan AI Financial & Strategic Advisor",
+    "simpleTone": "Simple Everyday Language",
+    "executiveTone": "Executive / Boardroom",
+    "placeholder": "Ask about cash flow, job margins, runway, or your Capstone strategy...",
+    "send": "Send"
+  },
+  "mobile": {
+    "snapReceipt": "Snap Receipt",
+    "recordVoice": "Voice Note",
+    "quickEntry": "Quick Entry",
+    "offlineQueued": "Saved offline — will auto-sync when connected",
+    "syncNow": "Sync Queue"
+  }
+}

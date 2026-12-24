@@ -1,0 +1,484 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum PreferredLang {
+  ar
+  en
+}
+
+enum WorkspaceMode {
+  OPERATING_SME
+  STARTUP
+  CAPSTONE
+}
+
+enum VerticalType {
+  WORKSHOP
+  REAL_ESTATE_DEV
+  REAL_ESTATE_BROKERAGE
+  RETAIL_TRADING
+  SAAS_TECH
+  GENERAL
+}
+
+enum CurrencyCode {
+  EGP
+  QAR
+  SAR
+  USD
+  EUR
+}
+
+enum AdvisoryTone {
+  SIMPLE
+  EXECUTIVE
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  ACCOUNTANT
+  VIEWER
+}
+
+enum IntegrationCategory {
+  ACCOUNTING
+  COMMERCE
+  WHATSAPP
+}
+
+enum IntegrationStatus {
+  CONNECTED
+  SYNCING
+  ERROR
+  DISCONNECTED
+}
+
+enum IngestionSource {
+  ERP
+  POS
+  WHATSAPP_IMG
+  WHATSAPP_VOICE
+  WHATSAPP_TEXT
+  WEB_UPLOAD
+  MOBILE_CAMERA
+}
+
+enum IngestionStatus {
+  PENDING_REVIEW
+  APPROVED
+  MERGED
+  REJECTED
+}
+
+enum TransactionType {
+  REVENUE
+  COGS
+  OPEX
+  CAPEX
+  ASSET
+  LIABILITY
+  EQUITY
+}
+
+enum PaymentMethod {
+  CASH
+  BANK
+  WALLET
+  CREDIT
+}
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+  PARTIAL
+}
+
+enum PeriodType {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum InsightSeverity {
+  INFO
+  WARNING
+  CRITICAL
+  OPPORTUNITY
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum SubscriptionPlan {
+  FREE_TRIAL
+  SME_PRO
+  STARTUP_PRO
+  CAPSTONE_PRO
+}
+
+enum BillingProvider {
+  PAYMOB
+  STRIPE
+  GOOGLE_PLAY
+  APPLE_IAP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+// ============================================================================
+// CORE IDENTITY & MULTI-TENANT WORKSPACES
+// ============================================================================
+
+model User {
+  id            String        @id @default(cuid())
+  authUserId    String?       @unique @map("auth_user_id") // Supabase Auth UUID
+  email         String        @unique
+  phone         String?       @unique // WhatsApp linked E.164 phone number
+  fullName      String        @map("full_name")
+  preferredLang PreferredLang @default(ar) @map("preferred_lang")
+  avatarUrl     String?       @map("avatar_url")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  memberships     WorkspaceMember[]
+  conversations   AiConversation[]
+
+  @@index([phone])
+  @@map("users")
+}
+
+model Workspace {
+  id                  String        @id @default(cuid())
+  ownerId             String        @map("owner_id")
+  name                String
+  mode                WorkspaceMode @default(OPERATING_SME)
+  verticalType        VerticalType  @default(GENERAL) @map("vertical_type")
+  baseCurrency        CurrencyCode  @default(EGP) @map("base_currency")
+  taxEnabled          Boolean       @default(false) @map("tax_enabled")
+  taxRate             Decimal       @default(0.14) @db.Decimal(6, 4) @map("tax_rate")
+  advisoryTone        AdvisoryTone  @default(SIMPLE) @map("advisory_tone")
+  onboardingCompleted Boolean       @default(false) @map("onboarding_completed")
+  trackingMethod      String?       @map("tracking_method") // ERP | POS | WHATSAPP_PAPER
+  whatsappNumber      String?       @map("whatsapp_number")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
+  owner               User                   @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members             WorkspaceMember[]
+  integrations        ConnectedIntegration[]
+  products            ProductSku[]
+  ingestionEvents     RawIngestionEvent[]
+  transactions        CanonicalTransaction[]
+  budgetsAndScenarios BudgetAndScenario[]
+  capstoneProjects    CapstoneProject[]
+  conversations       AiConversation[]
+  insights            AiInsight[]
+  trainingLogs        AiTrainingLog[]
+  subscription        Subscription?
+
+  @@index([ownerId])
+  @@index([mode, verticalType])
+  @@index([whatsappNumber])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String        @map("workspace_id")
+  userId      String        @map("user_id")
+  role        WorkspaceRole @default(VIEWER)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+// ============================================================================
+// OMNICHANNEL INTEGRATIONS & INVENTORY
+// ============================================================================
+
+model ConnectedIntegration {
+  id                   String              @id @default(cuid())
+  workspaceId          String              @map("workspace_id")
+  category             IntegrationCategory
+  provider             String              // odoo | quickbooks | xero | zoho | daftra | wafeq | shopify | woocommerce | salla | zid | whatsapp
+  encryptedCredentials String              @db.Text @map("encrypted_credentials")
+  configJson           Json?               @map("config_json")
+  status               IntegrationStatus   @default(CONNECTED)
+  lastSyncedAt         DateTime?           @map("last_synced_at")
+  syncCursor           String?             @map("sync_cursor")
+  lastError            String?             @map("last_error")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, category, provider])
+  @@index([workspaceId, status])
+  @@map("connected_integrations")
+}
+
+model ProductSku {
+  id           String       @id @default(cuid())
+  workspaceId  String       @map("workspace_id")
+  externalId   String?      @map("external_id")
+  skuCode      String       @map("sku_code")
+  name         String
+  category     String?
+  unitCost     Decimal      @db.Decimal(18, 4) @map("unit_cost")
+  sellingPrice Decimal      @db.Decimal(18, 4) @map("selling_price")
+  stockQty     Int          @default(0) @map("stock_qty")
+  reorderPoint Int          @default(5) @map("reorder_point")
+  currency     CurrencyCode @default(EGP)
+  lastSoldAt   DateTime?    @map("last_sold_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transactions CanonicalTransaction[]
+
+  @@unique([workspaceId, skuCode])
+  @@index([workspaceId, externalId])
+  @@map("products_skus")
+}
+
+// ============================================================================
+// UNIFIED INGESTION, RECONCILIATION & CANONICAL LEDGER
+// ============================================================================
+
+model RawIngestionEvent {
+  id              String          @id @default(cuid())
+  workspaceId     String          @map("workspace_id")
+  source          IngestionSource
+  externalRef     String?         @map("external_ref")
+  rawPayloadJson  Json            @map("raw_payload_json")
+  mediaUrl        String?         @map("media_url")
+  extractedJson   Json?           @map("extracted_json")
+  confidenceScore Decimal         @default(0) @db.Decimal(5, 4) @map("confidence_score")
+  dedupHash       String          @map("dedup_hash")
+  matchedTxId     String?         @map("matched_tx_id")
+  status          IngestionStatus @default(PENDING_REVIEW)
+  reviewerNotes   String?         @map("reviewer_notes")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transactions CanonicalTransaction[]
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, dedupHash])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("raw_ingestion_events")
+}
+
+model CanonicalTransaction {
+  id               String          @id @default(cuid())
+  workspaceId      String          @map("workspace_id")
+  ingestionEventId String?         @map("ingestion_event_id")
+  type             TransactionType
+  category         String
+  subCategory      String?         @map("sub_category")
+  vendorOrCustomer String?         @map("vendor_or_customer")
+  projectOrUnitTag String?         @map("project_or_unit_tag")
+  skuId            String?         @map("sku_id")
+  quantity         Decimal?        @db.Decimal(14, 4)
+  amountOriginal   Decimal         @db.Decimal(18, 4) @map("amount_original")
+  currencyOriginal CurrencyCode    @default(EGP) @map("currency_original")
+  fxRateToBase     Decimal         @default(1) @db.Decimal(14, 6) @map("fx_rate_to_base")
+  amountBase       Decimal         @db.Decimal(18, 4) @map("amount_base")
+  paymentMethod    PaymentMethod   @default(CASH) @map("payment_method")
+  paymentStatus    PaymentStatus   @default(PAID) @map("payment_status")
+  transactionDate  DateTime        @map("transaction_date")
+  dueDate          DateTime?       @map("due_date")
+  taxAmount        Decimal         @default(0) @db.Decimal(18, 4) @map("tax_amount")
+  notes            String?         @db.Text
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  ingestionEvent RawIngestionEvent? @relation(fields: [ingestionEventId], references: [id], onDelete: SetNull)
+  sku            ProductSku?        @relation(fields: [skuId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, transactionDate(sort: Desc)])
+  @@index([workspaceId, type])
+  @@index([workspaceId, category])
+  @@index([workspaceId, projectOrUnitTag])
+  @@index([workspaceId, paymentStatus])
+  @@map("canonical_transactions")
+}
+
+// ============================================================================
+// FP&A, BUDGETS, SCENARIOS & STARTUP MODELS
+// ============================================================================
+
+model BudgetAndScenario {
+  id              String     @id @default(cuid())
+  workspaceId     String     @map("workspace_id")
+  name            String
+  periodType      PeriodType @default(MONTHLY) @map("period_type")
+  startDate       DateTime?  @map("start_date")
+  endDate         DateTime?  @map("end_date")
+  targetRevenue   Decimal    @db.Decimal(18, 4) @map("target_revenue")
+  targetExpenses  Decimal    @db.Decimal(18, 4) @map("target_expenses")
+  assumptionsJson Json       @map("assumptions_json") // What-If sliders, 3-5 yr Startup model, Lean Canvas, Unit Economics
+  isBaseline      Boolean    @default(false) @map("is_baseline")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, periodType])
+  @@map("budgets_and_scenarios")
+}
+
+// ============================================================================
+// ACADEMIC & EXECUTIVE CAPSTONE STUDIO
+// ============================================================================
+
+model CapstoneProject {
+  id               String   @id @default(cuid())
+  workspaceId      String   @map("workspace_id")
+  title            String
+  institution      String   @default("HEC Paris EMBA")
+  advisorName      String?  @map("advisor_name")
+  intentionPaperMd String   @default("") @db.Text @map("intention_paper_md")
+  issueStatementMd String   @default("") @db.Text @map("issue_statement_md")
+  backboneJson     Json     @default("{}") @map("backbone_json")
+  frameworksJson   Json     @default("{}") @map("frameworks_json") // PESTLE, SWOT, Porters, TAM/SAM/SOM, Competitive, Risk Matrix
+  valuationJson    Json     @default("{}") @map("valuation_json")  // DCF, Multiples, Scenario Analysis
+  investmentMemoMd String   @default("") @db.Text @map("investment_memo_md")
+  executiveSumMd   String   @default("") @db.Text @map("executive_summary_md")
+  completionPct    Int      @default(0) @map("completion_pct")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("capstone_projects")
+}
+
+// ============================================================================
+// AI CONVERSATIONS, PROACTIVE INSIGHTS & FINE-TUNING DATASET LOGS
+// ============================================================================
+
+model AiConversation {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  title       String   @default("New Advisory Session")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AiMessage[]
+
+  @@index([workspaceId, updatedAt(sort: Desc)])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id              String      @id @default(cuid())
+  conversationId  String      @map("conversation_id")
+  role            MessageRole
+  content         String      @db.Text
+  structuredChart Json?       @map("structured_chart")
+  contextSnapshot Json?       @map("context_snapshot")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiInsight {
+  id              String          @id @default(cuid())
+  workspaceId     String          @map("workspace_id")
+  title           String
+  body            String          @db.Text
+  severity        InsightSeverity @default(INFO)
+  actionItem      String          @map("action_item")
+  metricRef       String?         @map("metric_ref")
+  isRead          Boolean         @default(false) @map("is_read")
+  sentViaWhatsapp Boolean         @default(false) @map("sent_via_whatsapp")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, isRead, createdAt(sort: Desc)])
+  @@map("ai_insights")
+}
+
+model AiTrainingLog {
+  id               String        @id @default(cuid())
+  workspaceId      String        @map("workspace_id")
+  mode             WorkspaceMode
+  vertical         VerticalType
+  taskType         String        @map("task_type") // EXTRACT_DOC | VOICE_PARSE | ADVISORY | RECONCILE | CAPSTONE_SECTION
+  provider         String        // gemini | custom_llm
+  model            String
+  inputContextHash String        @map("input_context_hash")
+  prompt           String        @db.Text
+  rawOutput        String        @db.Text @map("raw_output")
+  userEditedOutput String?       @db.Text @map("user_edited_output")
+  userRating       Int?          @map("user_rating") // 1-5
+  latencyMs        Int           @map("latency_ms")
+  tokenUsage       Json          @map("token_usage") // { promptTokens, completionTokens, totalTokens }
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, taskType, createdAt(sort: Desc)])
+  @@index([mode, vertical, taskType])
+  @@map("ai_training_logs")
+}
+
+// ============================================================================
+// BILLING & SUBSCRIPTIONS
+// ============================================================================
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  workspaceId        String             @unique @map("workspace_id")
+  plan               SubscriptionPlan   @default(FREE_TRIAL)
+  provider           BillingProvider    @default(STRIPE)
+  externalCustomerId String?            @map("external_customer_id")
+  externalSubId      String?            @map("external_sub_id")
+  status             SubscriptionStatus @default(TRIALING)
+  currentPeriodEnd   DateTime           @map("current_period_end")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([provider, externalSubId])
+  @@map("subscriptions")
+}

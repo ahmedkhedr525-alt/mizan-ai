@@ -1,0 +1,77 @@
+{
+  "expo": {
+    "name": "Mizan AI — ميزان",
+    "slug": "mizan-ai",
+    "version": "1.0.0",
+    "scheme": "mizanai",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0b1f33"
+    },
+    "extra": {
+      "supportsRTL": true,
+      "forcesRTL": false,
+      "apiBaseUrl": "https://mizan-ai.vercel.app",
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "android": {
+      "package": "com.mizanai.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1f33"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.mizanai.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Mizan AI uses the camera to scan paper receipts and invoices.",
+        "NSMicrophoneUsageDescription": "Mizan AI uses the microphone to record Arabic/English voice transactions.",
+        "NSFaceIDUsageDescription": "Mizan AI uses FaceID to lock your financial ledger."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Mizan AI to scan receipts and invoices."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow Mizan AI to record Arabic and English voice expense notes."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Mizan AI to protect your financial data with biometrics."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#059669"
+        }
+      ]
+    ]
+  }
+}
