@@ -10,6 +10,7 @@ import {
   computeTimeSeries,
   computeUnitEconomics,
   computeValuation,
+  detectProactiveInsights,
   type PreferredLang,
 } from "@mizan/core";
 import {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const workspaceId = searchParams.get("workspaceId") ?? "ws_sme_workshop_01";
     const granularity = (searchParams.get("granularity") ?? "MONTHLY") as "DAILY" | "WEEKLY" | "MONTHLY";
-    const locale = (searchParams.get("locale") ?? "en") as PreferredLang;
+    const locale = (searchParams.get("locale") ?? "ar") as PreferredLang;
     const startDate = searchParams.get("startDate") ?? undefined;
     const endDate = searchParams.get("endDate") ?? undefined;
     const projectOrUnitTag = searchParams.get("projectOrUnitTag") ?? undefined;
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
     }
 
-    const [transactions, products, insights, pendingInbox] = await Promise.all([
+    const [transactions, products, savedInsights, pendingInbox] = await Promise.all([
       listTransactions(ws.id),
       listProducts(ws.id),
       listInsights(ws.id),
@@ -101,6 +102,36 @@ export async function GET(request: Request) {
       capstoneValuationBase,
     });
 
+    const monthlyBurn = ws.mode === "STARTUP" ? Math.max(0, incomeStatement.cogs + incomeStatement.opex - incomeStatement.revenue) : null;
+    const runwayMonths = monthlyBurn && monthlyBurn > 0 ? Math.round((cashFlow.endingCashBalance / monthlyBurn) * 10) / 10 : null;
+
+    const liveProactiveAlerts = detectProactiveInsights({
+      mode: ws.mode,
+      vertical: ws.verticalType,
+      currency: ws.baseCurrency,
+      locale,
+      transactions,
+      products,
+      pendingInboxCount: pendingInbox.length,
+      unitEconomics,
+      runwayMonths,
+    });
+
+    const insights =
+      liveProactiveAlerts.length > 0
+        ? liveProactiveAlerts.map((a) => ({
+            id: a.id,
+            workspaceId: ws.id,
+            title: a.title,
+            body: a.body,
+            severity: a.severity,
+            actionItem: a.actionItem,
+            advisorPrompt: a.advisorPrompt,
+            isRead: false,
+            createdAt: a.createdAt,
+          }))
+        : savedInsights;
+
     return NextResponse.json({
       workspace: ws,
       kpis,
@@ -112,6 +143,7 @@ export async function GET(request: Request) {
       projectProfitability,
       retailMetrics,
       insights,
+      proactiveAlerts: liveProactiveAlerts,
       pendingInboxCount: pendingInbox.length,
     });
   } catch (err) {

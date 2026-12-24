@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bot, Send, Sparkles, User } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { AdvisoryTone } from "@mizan/core";
@@ -17,6 +17,7 @@ interface ChatTurn {
 export default function AiAdvisorPage() {
   const { activeWorkspace, locale, t } = useWorkspace();
   const isAr = locale === "ar";
+  const autoSentRef = useRef<string | null>(null);
 
   const [tone, setTone] = useState<AdvisoryTone>(activeWorkspace?.advisoryTone ?? "SIMPLE");
   const [input, setInput] = useState("");
@@ -31,7 +32,7 @@ export default function AiAdvisorPage() {
     },
   ]);
 
-  const sendQuery = async (queryText: string) => {
+  const sendQuery = useCallback(async (queryText: string) => {
     if (!activeWorkspace || !queryText.trim()) return;
     const userMsg: ChatTurn = { id: `u_${Date.now()}`, role: "USER", text: queryText.trim() };
     setMessages((prev) => [...prev, userMsg]);
@@ -63,7 +64,16 @@ export default function AiAdvisorPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeWorkspace, tone, locale]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !activeWorkspace) return;
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q && autoSentRef.current !== q) {
+      autoSentRef.current = q;
+      void sendQuery(q);
+    }
+  }, [activeWorkspace, sendQuery]);
 
   const quickPrompts = isAr
     ? [

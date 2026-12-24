@@ -21,6 +21,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { ProactiveWatchdogBanner } from "./ProactiveWatchdogBanner";
 import { useWorkspace } from "./WorkspaceProvider";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -204,6 +205,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
         </header>
+
+        <ProactiveWatchdogBanner />
 
         <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
       </div>

@@ -13,3 +13,5 @@ ios/
 coverage/
 *.tsbuildinfo
 .DS_Store
+.cloudrun-dist/
+.firebaserc
